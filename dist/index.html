@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1eee2">
+  <meta name="description" content="Explore oil spill response vessel routing and obstacle avoidance in a schematic simulation of Dalian Bay Fishing Port.">
+  <title>Clear Harbor | Harbor Simulator</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="simulator.css">
+  <script defer src="navigation.js"></script>
+  <script defer src="chart.js"></script>
+  <script defer src="simulation.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="./index.html" class="brand">
+        <span class="brandmark" data-icon="brand"></span><span><strong>Clear Harbor</strong><small>OIL SPILL RESPONSE</small></span>
+      </a>
+      <p class="nav-caption">MISSION CONTROL</p>
+      <nav class="nav sim-nav" aria-label="Console pages">
+        <a href="#overview" aria-current="page"><span data-icon="radar"></span>Overview</a>
+        <a href="#plan"><span data-icon="route"></span>Route Planning</a>
+        <a href="#checks"><span data-icon="check"></span>Pre-launch Checks</a>
+        <a href="#manual"><span data-icon="control"></span>Manual Control</a>
+        <a href="#recovery"><span data-icon="anchor"></span>Return &amp; Service</a>
+        <a href="#report"><span data-icon="report"></span>Mission Report</a>
+      </nav>
+      <div class="side-bottom">
+        <div class="station"><span class="station-icon" data-icon="anchor"></span><span><strong>Dalian Bay Fishing Port</strong><small>Inner Basin Service Dock</small></span></div>
+        <div class="side-foot"><span>HARBOR SIMULATOR</span><span>V1.0</span></div>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div class="top-left"><span data-icon="pin"></span><strong>Dalian Bay Fishing Port</strong><span>/</span><span>Oil Spill Response</span></div>
+        <div class="top-right"><span class="scenario">Simulation only</span></div>
+      </header>
+      <div class="content">
+        <div class="page-head">
+          <div><h1 id="page-title" tabindex="-1">Operations Overview</h1><p id="page-description">Plan and monitor a simulated cleanup mission in Dalian Bay Inner Basin.</p></div>
+          <div class="page-actions">
+            <button type="button" class="btn warn" id="return-top" data-return data-pages="overview manual"><span data-icon="anchor"></span>Return to Dock</button>
+            <button type="button" class="btn danger" id="stop" data-pages="overview manual focus"><span data-icon="stop"></span>Emergency Stop</button>
+            <span class="pill good" id="page-status">Ready to simulate</span>
+            <button type="button" class="btn primary" id="focus-run" data-pages="focus" hidden><span data-icon="pause"></span>Pause Simulation</button>
+          </div>
+        </div>
+        <div class="sim-grid">
+          <div class="stack">
+            <section class="card map-card" data-pages="overview plan manual recovery focus">
+              <header class="card-head with-rule">
+                <h2 id="map-title">Harbor Operations Map</h2>
+                <div class="head-tools">
+                  <button type="button" class="btn overlay-btn" id="lidar" aria-pressed="false"><span data-icon="radar"></span>LiDAR overlay</button>
+                  <button type="button" class="btn overlay-btn" id="focus-view" hidden><span data-icon="expand"></span><span id="focus-view-label">Focus on Run</span></button>
+                </div>
+              </header>
+              <div class="map-wrap sim-map">
+                <canvas id="harbor-chart" tabindex="0" aria-label="Schematic harbor map. Use the map or arrow keys and Enter to place waypoints or select a work zone." aria-describedby="map-hint"></canvas>
+                <div class="map-hint" id="map-hint"><span data-icon="pin"></span><span id="hint-text">Click the map to set a new start and destination.</span></div>
+              </div>
+              <div class="map-caption">
+                <div class="legend">
+                  <span><i></i>Vessel track</span><span><i class="pending"></i><span id="route-key">Pre-scan route</span></span><span><i class="oil"></i>Obstacle</span>
+                  <span data-pages="overview plan manual recovery"><i class="restricted"></i>Restricted channel</span>
+                  <span id="sweep-key" hidden><i class="original-line"></i>Original sweep line</span>
+                  <span data-pages="focus" hidden><i class="occupied-cell"></i>Inflated occupancy cells</span>
+                </div>
+              </div>
+            </section>
+            <section class="card sim-metrics" aria-label="Mission telemetry" data-pages="overview plan manual recovery focus">
+              <div class="metric"><span class="metric-label" data-metric="clock">Elapsed</span><strong id="elapsed">00:00</strong></div>
+              <div class="metric"><span class="metric-label">Vessel speed</span><strong id="speed">0.00 <span>m/s</span></strong></div>
+              <div class="metric"><span class="metric-label" id="progress-label">Distance to goal</span><strong id="progress-value">41.5 <span>m</span></strong></div>
+              <div class="metric"><span class="metric-label" id="replans-label">Route calculations</span><strong id="replans">0</strong></div>
+            </section>
+            <section class="card event-card" id="mission-events" data-pages="overview manual recovery focus">
+              <header class="card-head with-rule"><h2>Mission Events</h2><span class="muted small">Simulation time</span></header>
+              <ol class="event-list" id="events"></ol>
+            </section>
+            <section class="card" data-pages="checks">
+              <header class="card-head with-rule"><h2>Vessel and Work Zone Checks</h2><button class="btn" type="button" id="recheck"><span data-icon="check"></span>Run Checks Again</button></header>
+              <div id="preflight-list" class="steps"></div>
+            </section>
+            <div class="confirm-box" data-pages="checks"><label><input type="checkbox" id="approval">I have reviewed the chart, work boundaries, and planned route.</label></div>
+            <section class="report-stats live-report-stats" data-pages="report" aria-label="Reported mission metrics">
+              <div class="card metric"><span class="metric-label">Duration</span><strong id="report-time">—</strong></div>
+              <div class="card metric"><span class="metric-label">Distance traveled</span><strong id="report-distance">—</strong></div>
+              <div class="card metric"><span class="metric-label">Route calculations</span><strong id="report-replans">—</strong></div>
+              <div class="card metric"><span class="metric-label">Time spent yielding</span><strong id="report-yield">—</strong></div>
+            </section>
+            <section class="card" data-pages="report"><header class="card-head with-rule"><h2 id="work-summary-title">Work Summary</h2></header><div class="card-body" id="work-summary"></div></section>
+            <section class="card" data-pages="report"><header class="card-head with-rule"><h2>Mission History</h2><span class="small muted">This session</span></header><div class="history-wrap" id="report-history"></div></section>
+          </div>
+          <aside class="stack" aria-label="Simulator controls">
+            <section class="card focus-avoidance" data-pages="focus" hidden>
+              <header class="card-head with-rule"><h2>Obstacle Avoidance</h2><span class="pill" id="avoidance-status">Monitoring</span></header>
+              <div class="card-body">
+                <div class="avoidance-note" id="avoidance-note">
+                  <span id="avoidance-symbol" data-icon="radar"></span>
+                  <div><h3 id="avoidance-title">Scanning for obstacles</h3><p id="avoidance-detail">Virtual LiDAR is monitoring the vessel’s route.</p></div>
+                </div>
+                <dl class="summary">
+                  <div><dt>Nearest LiDAR return</dt><dd class="mono" id="focus-scan">—</dd></div>
+                  <div><dt>Planner</dt><dd id="focus-planner">A*</dd></div>
+                  <div><dt>Next target</dt><dd id="focus-target">—</dd></div>
+                </dl>
+                <button type="button" class="btn obstacle-btn" id="focus-inject" aria-pressed="false"><span data-icon="plus"></span>Place Floating Obstacle</button>
+                <p class="feedback" id="focus-feedback" role="status"></p>
+              </div>
+            </section>
+            <section class="card mission-setup" data-pages="overview plan">
+              <header class="card-head with-rule"><h2>Mission Setup</h2><span class="pill live" id="mission-type">Transit</span></header>
+              <div class="card-body">
+                <div class="mode-switch" aria-label="Mission modes"><button type="button" data-mode="transit" aria-pressed="true">Point to Point</button><button type="button" data-mode="sweep" aria-pressed="false">Area Sweep</button></div>
+                <div id="transit-setup" class="pick-fields">
+                  <button class="pick-field" type="button" id="pick-start" aria-pressed="false"><b class="waypoint-icon">S</b><span><strong>Start</strong><small id="start-value">24, 35 sim m</small></span><span data-icon="pin"></span></button>
+                  <button class="pick-field" type="button" id="pick-goal" aria-pressed="false"><b class="waypoint-icon goal-icon">G</b><span><strong>Destination</strong><small id="goal-value">64, 24 sim m</small></span><span data-icon="pin"></span></button>
+                </div>
+                <div id="sweep-setup" class="form-grid" hidden>
+                  <label>Work zone<select id="zone"><option value="A">Zone A</option><option value="B">Zone B</option><option value="C">Zone C</option><option value="D">Zone D</option><option value="E">Zone E</option></select></label>
+                  <span class="small muted" id="lanes">3 parallel sweep lanes</span>
+                </div>
+                <hr class="rule">
+                <label class="toggle-line" for="traffic"><span>Random obstacles</span><input id="traffic" type="checkbox" checked></label>
+                <label class="select-line" for="rate"><span>Playback speed</span><select id="rate"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option></select></label>
+                <div class="mission-actions">
+                  <button type="button" class="btn primary start-btn" id="start-run"><span data-icon="play"></span>Review &amp; Launch</button>
+                  <button type="button" class="btn" id="reset" aria-label="Reset scenario" title="Reset scenario"><span data-icon="reset"></span></button>
+                </div>
+                <button type="button" class="btn obstacle-btn" id="inject" disabled aria-pressed="false"><span data-icon="plus"></span>Place Floating Obstacle</button>
+                <p class="feedback" id="feedback" role="status"></p>
+              </div>
+            </section>
+            <section class="card planned-summary" data-pages="plan checks">
+              <header class="card-head with-rule"><h2>Plan Summary</h2></header><div class="card-body">
+                <dl class="summary"><div><dt>Mission</dt><dd id="plan-mission">Transit</dd></div><div><dt>Route</dt><dd class="mono" id="plan-distance">—</dd></div><div><dt>Vessel</dt><dd class="mono">R1</dd></div></dl>
+                <div class="actions" data-pages="checks"><a href="#plan" class="btn">Back to Plan</a><button type="button" id="launch" class="btn primary"><span data-icon="play"></span>Confirm Launch</button></div>
+              </div>
+            </section>
+            <section class="card manual-panel" data-pages="manual">
+              <header class="card-head with-rule"><h2>Helm Controls</h2><span id="manual-status" class="pill">Standby</span></header><div class="card-body">
+                <div class="split"><span>Control access</span><button type="button" class="btn primary" id="takeover"><span data-icon="control"></span>Take Control</button></div>
+                <hr class="rule"><h3>Steering and propulsion</h3><p class="small muted">Hold a button, arrow key, or WASD to maneuver.</p>
+                <div class="dpad" aria-label="Steering controls">
+                  <button type="button" class="btn" data-drive="forward" aria-label="Forward"><span data-icon="up"></span></button>
+                  <button type="button" class="btn" data-drive="left" aria-label="Turn left"><span data-icon="left"></span></button>
+                  <button type="button" class="btn" data-drive="stop" aria-label="Stop propulsion"><span data-icon="stop"></span></button>
+                  <button type="button" class="btn" data-drive="right" aria-label="Turn right"><span data-icon="right"></span></button>
+                  <button type="button" class="btn" data-drive="reverse" aria-label="Reverse"><span data-icon="down"></span></button>
+                </div>
+                <label for="throttle" class="split">Throttle <b class="mono teal" id="throttle-value">55%</b></label><input type="range" min="0" max="100" step="5" value="55" id="throttle">
+                <hr class="rule"><div class="split"><span>Sorbent module</span><button type="button" class="btn" id="sorbent" aria-pressed="false">Activate Adsorption</button></div>
+                <p class="small muted manual-help" id="manual-help">Launch a mission to enable manual control.</p>
+              </div>
+            </section>
+            <section class="card" data-pages="recovery"><header class="card-head with-rule"><h2>Return Status</h2><span class="pill" id="dock-status">Standby</span></header><div class="card-body">
+              <dl class="summary"><div><dt>Destination</dt><dd>Service Dock</dd></div><div><dt>Distance to dock</dt><dd class="mono" id="dock-distance">—</dd></div></dl>
+              <div class="actions"><button type="button" class="btn warn" id="return-action" data-return>Start Return</button><button type="button" class="btn primary" id="dock">Confirm Docking</button></div>
+            </div></section>
+            <section class="card" data-pages="recovery"><header class="card-head with-rule"><h2>Maintenance Checklist</h2></header><div class="card-body stack">
+              <label class="confirm-box"><input type="checkbox" data-service>Replace the sorbent module</label>
+              <label class="confirm-box"><input type="checkbox" data-service>Inspect the hull and thrusters</label>
+              <label class="confirm-box"><input type="checkbox" data-service>Recharge and restock</label>
+              <button class="btn primary" type="button" id="service">Complete Maintenance</button>
+              <a href="#report" class="btn">View Mission Report</a>
+            </div></section>
+            <section class="card" data-pages="report"><header class="card-head with-rule"><h2>Mission Log</h2><button type="button" class="btn primary" id="export"><span data-icon="download"></span>Export CSV</button></header><ol class="event-list report-events" id="report-events"></ol></section>
+            <section class="card device sim-device" id="sim-device" data-pages="overview checks manual focus">
+              <header class="card-head"><h2 class="device-title">Vessel <b>R1</b></h2><span class="pill" id="vessel-state">Standby</span></header>
+              <figure class="device-image"><img src="assets/r01.jpg" alt="Gray twin-hull oil spill response vessel with yellow markings"><figcaption>R1 / Twin-hull skimmer</figcaption></figure>
+              <dl class="summary sim-readings">
+                <div><dt>Position</dt><dd class="mono" id="position">24.0, 35.0</dd></div>
+                <div><dt>Moving tracks</dt><dd class="mono" id="tracks">0</dd></div>
+                <div><dt>CPA distance / time</dt><dd class="mono" id="cpa">—</dd></div>
+              </dl>
+              <div class="focus-coverage" id="focus-coverage" hidden>
+                <label for="focus-lanes">Sweep progress <strong class="mono" id="focus-lane-count"></strong></label>
+                <progress id="focus-lanes"></progress>
+              </div>
+            </section>
+          </aside>
+        </div>
+        <footer class="site-footer"><span>Schematic waterway · Distances are simulation units</span><span>Virtual LiDAR · A* routing · CPA/TCPA yielding</span></footer>
+      </div>
+    </main>
+  </div>
+  <dialog id="confirmation" aria-labelledby="confirmation-title"><h2 id="confirmation-title"></h2><p id="confirmation-detail"></p><form class="actions" method="dialog"><button value="cancel" class="btn" autofocus>Cancel</button><button value="confirm" class="btn primary" id="confirmation-action">Confirm</button></form></dialog>
+</body>
+</html>
