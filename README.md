@@ -2,7 +2,7 @@
 
 Clear Harbor is an oil spill response console for a twin-hull skimmer. It runs in the browser and uses a schematic map of Dalian Bay Fishing Port.
 
-https://clear-harbor.hansonwgaming.chatgpt.site/#overview
+Open [this link](https://clear-harbor.hansonwgaming.chatgpt.site/#overview) to use the website.
 
 ## Run locally
 
