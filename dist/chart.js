@@ -371,7 +371,7 @@ const HarborChart = (() => {
     label(c, 'N', 28, 51, {size:11, align:'center', bold:true, color:'#2e3251'});
     const bar = 5 * cell;
     stroke(c, [[19,h-26],[19,h-21],[19+bar,h-21],[19+bar,h-26]], '#375370', 1.6);
-    label(c, '5 sim m', 19+bar/2, h-36, {size:11, align:'center', color:'#2e3251', mono:true});
+    label(c, '5 m', 19+bar/2, h-36, {size:11, align:'center', color:'#2e3251', mono:true});
     label(c, model.zone ? `ZONE ${model.zone} ZOOM` : 'VESSEL FOCUS', w-16, h-23,
       {align:'right', size:11, color:'#3a516b', bold:true, mono:true});
   }
@@ -430,7 +430,7 @@ const HarborChart = (() => {
       c.strokeStyle='#7189a1'; c.stroke();
       fill(c, [[28,19],[24,33],[28,30],[32,33]], '#2e3251'); label(c, 'N', 28, 50, {size:11, align:'center', color:'#2e3251'});
       stroke(c, [[20,493],[20,500],[120,500],[120,493]], '#375370', 1.4);
-      label(c, '10 sim m', 70, 484, {size:10, align:'center', color:'#2e3251', mono:true});
+      label(c, '10 m', 70, 484, {size:10, align:'center', color:'#2e3251', mono:true});
       label(c, 'Harbor schematic', width - 14, height - 18, {align:'right', size:11, color:'#435d7d'});
     }
     new ResizeObserver(() => draw()).observe(canvas);

@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f1eee2">
-  <meta name="description" content="Explore oil spill response vessel routing and obstacle avoidance in a schematic simulation of Dalian Bay Fishing Port.">
-  <title>Clear Harbor | Harbor Simulator</title>
+  <meta name="description" content="Plan and monitor oil spill response routes, area sweeps, and obstacle avoidance in Dalian Bay Fishing Port.">
+  <title>Clear Harbor | Oil Spill Response</title>
   <link rel="stylesheet" href="ui.css">
-  <link rel="stylesheet" href="simulator.css">
+  <link rel="stylesheet" href="console.css">
   <script defer src="navigation.js"></script>
   <script defer src="chart.js"></script>
-  <script defer src="simulation.js"></script>
+  <script defer src="mission.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -30,22 +30,21 @@
       </nav>
       <div class="side-bottom">
         <div class="station"><span class="station-icon" data-icon="anchor"></span><span><strong>Dalian Bay Fishing Port</strong><small>Inner Basin Service Dock</small></span></div>
-        <div class="side-foot"><span>HARBOR SIMULATOR</span><span>V1.0</span></div>
+        <div class="side-foot"><span>CLEAR HARBOR</span><span>V1.0</span></div>
       </div>
     </aside>
     <main>
       <header class="topbar">
         <div class="top-left"><span data-icon="pin"></span><strong>Dalian Bay Fishing Port</strong><span>/</span><span>Oil Spill Response</span></div>
-        <div class="top-right"><span class="scenario">Simulation only</span></div>
       </header>
       <div class="content">
         <div class="page-head">
-          <div><h1 id="page-title" tabindex="-1">Operations Overview</h1><p id="page-description">Plan and monitor a simulated cleanup mission in Dalian Bay Inner Basin.</p></div>
+          <div><h1 id="page-title" tabindex="-1">Operations Overview</h1><p id="page-description">Plan and monitor a cleanup mission in Dalian Bay Inner Basin.</p></div>
           <div class="page-actions">
             <button type="button" class="btn warn" id="return-top" data-return data-pages="overview manual"><span data-icon="anchor"></span>Return to Dock</button>
             <button type="button" class="btn danger" id="stop" data-pages="overview manual focus"><span data-icon="stop"></span>Emergency Stop</button>
-            <span class="pill good" id="page-status">Ready to simulate</span>
-            <button type="button" class="btn primary" id="focus-run" data-pages="focus" hidden><span data-icon="pause"></span>Pause Simulation</button>
+            <span class="pill good" id="page-status">Ready to launch</span>
+            <button type="button" class="btn primary" id="focus-run" data-pages="focus" hidden><span data-icon="pause"></span>Pause Mission</button>
           </div>
         </div>
         <div class="sim-grid">
@@ -78,7 +77,7 @@
               <div class="metric"><span class="metric-label" id="replans-label">Route calculations</span><strong id="replans">0</strong></div>
             </section>
             <section class="card event-card" id="mission-events" data-pages="overview manual recovery focus">
-              <header class="card-head with-rule"><h2>Mission Events</h2><span class="muted small">Simulation time</span></header>
+              <header class="card-head with-rule"><h2>Mission Events</h2><span class="muted small">Mission time</span></header>
               <ol class="event-list" id="events"></ol>
             </section>
             <section class="card" data-pages="checks">
@@ -95,7 +94,7 @@
             <section class="card" data-pages="report"><header class="card-head with-rule"><h2 id="work-summary-title">Work Summary</h2></header><div class="card-body" id="work-summary"></div></section>
             <section class="card" data-pages="report"><header class="card-head with-rule"><h2>Mission History</h2><span class="small muted">This session</span></header><div class="history-wrap" id="report-history"></div></section>
           </div>
-          <aside class="stack" aria-label="Simulator controls">
+          <aside class="stack" aria-label="Mission controls">
             <section class="card focus-avoidance" data-pages="focus" hidden>
               <header class="card-head with-rule"><h2>Obstacle Avoidance</h2><span class="pill" id="avoidance-status">Monitoring</span></header>
               <div class="card-body">
@@ -117,16 +116,14 @@
               <div class="card-body">
                 <div class="mode-switch" aria-label="Mission modes"><button type="button" data-mode="transit" aria-pressed="true">Point to Point</button><button type="button" data-mode="sweep" aria-pressed="false">Area Sweep</button></div>
                 <div id="transit-setup" class="pick-fields">
-                  <button class="pick-field" type="button" id="pick-start" aria-pressed="false"><b class="waypoint-icon">S</b><span><strong>Start</strong><small id="start-value">24, 35 sim m</small></span><span data-icon="pin"></span></button>
-                  <button class="pick-field" type="button" id="pick-goal" aria-pressed="false"><b class="waypoint-icon goal-icon">G</b><span><strong>Destination</strong><small id="goal-value">64, 24 sim m</small></span><span data-icon="pin"></span></button>
+                  <button class="pick-field" type="button" id="pick-start" aria-pressed="false"><b class="waypoint-icon">S</b><span><strong>Start</strong><small id="start-value">24, 35 m</small></span><span data-icon="pin"></span></button>
+                  <button class="pick-field" type="button" id="pick-goal" aria-pressed="false"><b class="waypoint-icon goal-icon">G</b><span><strong>Destination</strong><small id="goal-value">64, 24 m</small></span><span data-icon="pin"></span></button>
                 </div>
                 <div id="sweep-setup" class="form-grid" hidden>
                   <label>Work zone<select id="zone"><option value="A">Zone A</option><option value="B">Zone B</option><option value="C">Zone C</option><option value="D">Zone D</option><option value="E">Zone E</option></select></label>
                   <span class="small muted" id="lanes">3 parallel sweep lanes</span>
                 </div>
                 <hr class="rule">
-                <label class="toggle-line" for="traffic"><span>Random obstacles</span><input id="traffic" type="checkbox" checked></label>
-                <label class="select-line" for="rate"><span>Playback speed</span><select id="rate"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option></select></label>
                 <div class="mission-actions">
                   <button type="button" class="btn primary start-btn" id="start-run"><span data-icon="play"></span>Review &amp; Launch</button>
                   <button type="button" class="btn" id="reset" aria-label="Reset scenario" title="Reset scenario"><span data-icon="reset"></span></button>
@@ -184,7 +181,7 @@
             </section>
           </aside>
         </div>
-        <footer class="site-footer"><span>Schematic waterway · Distances are simulation units</span><span>Virtual LiDAR · A* routing · CPA/TCPA yielding</span></footer>
+        <footer class="site-footer"><span>Schematic waterway · Chart distances</span><span>Virtual LiDAR · A* routing · CPA/TCPA yielding</span></footer>
       </div>
     </main>
   </div>

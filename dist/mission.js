@@ -1,4 +1,4 @@
-const HarborSimulation = (() => {
+const HarborMission = (() => {
   const nav = typeof module === 'undefined' ? Navigation : require('./navigation.js');
   const chart = typeof module === 'undefined' ? HarborChart : require('./chart.js');
   const {DT, HULL_RADIUS, distance} = nav;
@@ -23,7 +23,7 @@ const HarborSimulation = (() => {
   }
 
   class Mission {
-    constructor({start, goals, lanes = [], zone = null, traffic = true, seed = 2026, scene = null}) {
+    constructor({start, goals, lanes = [], zone = null, traffic = true, seed = Math.floor(Math.random() * 2 ** 32), scene = null}) {
       this.zone = zone;
       this.start = {...start};
       this.goals = goals.map(point => ({...point}));
@@ -46,7 +46,9 @@ const HarborSimulation = (() => {
       this.tick = 0;
       this.holdUntil = -1;
       this.replanAt = -1;
-      this.nextHazardAt = 8 + this.random() * 3;
+      const routeLength = this.goals.reduce((total, point, index) =>
+        total + distance(index ? this.goals[index - 1] : this.start, point), 0);
+      this.nextHazardAt = (8 + this.random() * 3) * Math.min(1, routeLength / 21);
       this.spawned = 0;
       this.replans = 0;
       this.yieldSteps = 0;
@@ -68,8 +70,7 @@ const HarborSimulation = (() => {
       this.docked = false;
       this.serviced = false;
       this.result = null;
-      this.maxTime = scene?.maxTime ?? Math.max(205, this.goals.reduce((total, point, index) =>
-        total + distance(index ? goals[index - 1] : start, point), 0) * 6 + 60);
+      this.maxTime = scene?.maxTime ?? Math.max(205, routeLength * 6 + 60);
       this.event(zone ? 'Area sweep started' : 'Transit started', zone ? `Sweeping Zone ${zone}` : 'Navigating to the selected destination');
     }
 
@@ -89,7 +90,7 @@ const HarborSimulation = (() => {
     setPaused(paused) {
       if (this.phase !== (paused ? 'running' : 'paused')) return;
       this.phase = paused ? 'paused' : 'running';
-      this.event(paused ? 'Simulation paused' : 'Simulation resumed');
+      this.event(paused ? 'Mission paused' : 'Mission resumed');
     }
 
     setManual(enabled) {
@@ -149,7 +150,7 @@ const HarborSimulation = (() => {
       this.manual = false;
       this.drive = null;
       this.sorbent = false;
-      this.fail('EMERGENCY_STOP', 'Emergency stop activated', 'Simulated propulsion and adsorption stopped.');
+      this.fail('EMERGENCY_STOP', 'Emergency stop activated', 'Propulsion and adsorption stopped.');
     }
 
     manualControl(risks) {
@@ -166,11 +167,15 @@ const HarborSimulation = (() => {
       return clear && !near ? {...stopped, speed: direction * (0.35 + this.throttle * 0.008)} : {...stopped, mode: 'BRAKE'};
     }
 
+    canPlaceObstacle(point, radius) {
+      return this.allowed(point, radius + 0.2) && distance(point, this.boat) >= 6
+        && this.goals.slice(this.index).every(goal => distance(goal, point) >= radius + 3)
+        && this.objects().every(other => distance(other, point) >= other.r + radius + 0.8);
+    }
+
     addObstacle(point, radius = 1.35) {
       const safe = this.phase === 'running' || this.phase === 'paused';
-      if (!safe || !this.allowed(point, radius + 0.2) || distance(point, this.boat) < 6
-          || this.goals.slice(this.index).some(goal => distance(goal, point) < radius + 3)
-          || this.objects().some(other => distance(other, point) < other.r + radius + 0.8)) return false;
+      if (!safe || !this.canPlaceObstacle(point, radius)) return false;
       this.static.push({...point, r: radius});
       this.event('Floating obstacle appeared', 'The planner will detect it through virtual LiDAR.', 'warn');
       return true;
@@ -212,9 +217,8 @@ const HarborSimulation = (() => {
       return false;
     }
 
-    spawnFloating(point) {
-      if (!point) return false;
-      const radius = this.zone ? 1.1 : 1.45;
+    spawnFloating(point, radius = this.zone ? 1.1 : 1.45) {
+      if (!point || !this.canPlaceObstacle(point, radius)) return false;
       // The scenario generator only introduces obstacles if there is room to detour.
       // The navigator still discovers each obstacle from its own scan.
       const blocked = this.grid.chart.slice();
@@ -228,10 +232,23 @@ const HarborSimulation = (() => {
       return this.addObstacle(point, radius);
     }
 
+    spawnNearbyFloating() {
+      // Narrow sweeps can leave too little space on the current leg.
+      // Look nearby while preserving clearance and a route to each remaining waypoint.
+      const startAngle = this.random() * 2 * Math.PI;
+      for (let i = 0; i < 16; i++) {
+        const angle = startAngle + i * Math.PI / 8;
+        const range = 6.5 + this.random() * 5;
+        const point = {x: this.boat.x + Math.cos(angle) * range, y: this.boat.y + Math.sin(angle) * range};
+        if (this.spawnFloating(point, this.zone ? 0.85 : 1.1)) return true;
+      }
+      return false;
+    }
+
     maybeSpawn() {
       if (!this.traffic || this.spawned || this.time < this.nextHazardAt) return;
       const point = this.forwardPoint(9 + this.random() * 4);
-      const appeared = (!this.zone && this.spawnTraffic()) || this.spawnFloating(point);
+      const appeared = (!this.zone && this.spawnTraffic()) || this.spawnFloating(point) || this.spawnNearbyFloating();
       if (appeared) this.spawned++;
       this.nextHazardAt = this.time + 3.5;
     }
@@ -363,7 +380,7 @@ const HarborSimulation = (() => {
       if (command.mode === 'CPA_YIELD') this.yieldSteps++;
       if (command.mode !== this.mode) {
         if (command.mode === 'CPA_YIELD' && this.mode !== 'HOLD') {
-          this.event('Yielding to crossing traffic', `Predicted closest approach ${this.nearestRisk.dcpa.toFixed(1)} sim m`, 'warn');
+          this.event('Yielding to crossing traffic', `Predicted closest approach ${this.nearestRisk.dcpa.toFixed(1)} m`, 'warn');
         } else if (command.mode === 'BRAKE') this.event('Braking', 'A close return was detected ahead.', 'warn');
         else if (command.mode === 'NO_PATH') this.event('Waiting for a safe route', 'The planner will retry as the scan updates.', 'warn');
         else if (command.mode === 'GO') this.event('Navigation resumed');
@@ -379,7 +396,7 @@ const HarborSimulation = (() => {
         Math.min(minimum, distance(this.boat, object) - object.r - HULL_RADIUS), Infinity);
       this.minClearance = Math.min(this.minClearance, clearance);
       if (clearance <= 0 || !this.allowed(this.boat, HULL_RADIUS)) {
-        this.fail('COLLISION', 'Simulation stopped', clearance <= 0 ? 'Contact with a simulated obstacle.' : 'The vessel reached the operating boundary.');
+        this.fail('COLLISION', 'Mission stopped', clearance <= 0 ? 'Contact with an obstacle.' : 'The vessel reached the operating boundary.');
         return;
       }
       if (this.manual) return;
@@ -389,7 +406,7 @@ const HarborSimulation = (() => {
       if (this.blockedSince !== null && this.time - this.blockedSince > 19) {
         if (this.zone) this.advanceGoal(true);
         else this.fail('NO_PATH', 'No safe route found', 'Reset or choose a different destination.');
-      } else if (this.time >= this.maxTime) this.fail('TIMEOUT', 'Simulation time limit reached', 'Reset or try a shorter route.');
+      } else if (this.time >= this.maxTime) this.fail('TIMEOUT', 'Mission time limit reached', 'Reset or try a shorter route.');
     }
   }
 
@@ -403,4 +420,4 @@ const HarborSimulation = (() => {
   return {Mission, makeMission, preview, sample, initialObstacles, DT};
 })();
 
-if (typeof module !== 'undefined') module.exports = HarborSimulation;
+if (typeof module !== 'undefined') module.exports = HarborMission;

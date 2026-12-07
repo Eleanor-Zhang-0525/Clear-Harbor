@@ -1,13 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {Mission, makeMission, sample} = require('../dist/simulation.js');
+const {Mission, makeMission, sample} = require('../dist/mission.js');
 const {distance} = require('../dist/navigation.js');
 const chart = require('../dist/chart.js');
 
 function finish(mission) {
   for (let i = 0; i < 9000 && mission.phase === 'running'; i++) mission.step();
   assert.equal(mission.phase, 'finished', mission.events[0]?.title);
-  assert.ok(mission.minClearance > 0, 'the mission never touches a simulated obstacle');
+  assert.ok(mission.minClearance > 0, 'the vessel maintains clearance from obstacles');
 }
 
 test('a transit which is inside only the inflated margin rejoins and reaches the destination', () => {
@@ -35,6 +35,21 @@ test('all five planned zones support a complete sweep and a return outside the z
     finish(mission);
     assert.ok(distance(mission.boat, chart.dockApproach) < 1.15);
     assert.equal(mission.result, result);
+  }
+});
+
+test('new narrow-zone missions generate their own obstacle schedule', (context) => {
+  const random = context.mock.method(Math, 'random');
+  random.mock.mockImplementationOnce(() => 0.25);
+  const first = makeMission('sweep', {zone: 'B'});
+  random.mock.mockImplementationOnce(() => 0.75);
+  const second = makeMission('sweep', {zone: 'B'});
+
+  assert.notEqual(first.nextHazardAt, second.nextHazardAt);
+  for (const mission of [first, second]) {
+    finish(mission);
+    assert.equal(mission.spawned, 1);
+    assert.ok(mission.events.some(event => event.title === 'Floating obstacle appeared'));
   }
 });
 

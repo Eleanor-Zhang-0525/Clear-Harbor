@@ -28,9 +28,6 @@
 .pick-field svg{width:15px;height:15px}
 .waypoint-icon{display:grid;place-items:center;width:25px;height:25px;border:1px solid #7595ad;border-radius:50%;background:#d4e5ed;color:var(--accent-ink);font:700 12px var(--mono);flex:none}
 .goal-icon{color:var(--attention);border-color:#938879;background:#e8e3ce}
-.toggle-line,.select-line{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px}
-.toggle-line input{width:16px;height:16px;margin:0 3px}
-.select-line select{width:76px;min-height:30px;font-family:var(--mono);padding-block:3px}
 .mission-actions{display:grid;grid-template-columns:minmax(0,1fr) 39px;gap:7px;margin-top:12px}
 .mission-actions .btn{min-height:38px}
 .obstacle-btn{width:100%;margin-top:7px;color:var(--attention);border-color:#b8aa99;background:#f0ebdc}

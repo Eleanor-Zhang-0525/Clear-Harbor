@@ -27,17 +27,17 @@ const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const driveButtons = [...document.querySelectorAll('[data-drive]')];
 const serviceChecks = [...document.querySelectorAll('[data-service]')];
 const returnButtons = [...document.querySelectorAll('[data-return]')];
-const {makeMission, preview, sample, initialObstacles, DT} = HarborSimulation;
+const {makeMission, preview, sample, initialObstacles, DT} = HarborMission;
 const state = {mode: 'transit', start: {...sample.start}, goal: {...sample.goal}, zone: 'A',
-  mission: null, pick: null, cursor: null, lidar: false, runCount: 0, nextId: 1, reportId: null,
+  mission: null, pick: null, cursor: null, lidar: false, nextId: 1, reportId: null,
   approved: false, history: new Map(), focusLidar: true};
 const pages = {
-  overview: ['Operations Overview', 'Plan and monitor a simulated cleanup mission in Dalian Bay Inner Basin.', 'Harbor Operations Map'],
+  overview: ['Operations Overview', 'Plan and monitor a cleanup mission in Dalian Bay Inner Basin.', 'Harbor Operations Map'],
   plan: ['Route Planning', 'Set transit waypoints or choose a zone for a parallel sweep.', 'Work Zones and Routes'],
-  checks: ['Pre-launch Checks', 'Review the route and work area before starting the simulation.'],
+  checks: ['Pre-launch Checks', 'Review the route and work area before launch.'],
   manual: ['Manual Control', 'Take the helm to steer R1 and operate its sorbent module.', 'Vessel Position'],
   recovery: ['Return & Maintenance', 'Send R1 to the service dock and complete its maintenance checklist.', 'Return Route'],
-  report: ['Mission Report', 'Review simulated navigation outcomes, coverage, and the event log.'],
+  report: ['Mission Report', 'Review navigation outcomes, coverage, and the event log.'],
   focus: ['Live Operations', '', 'Local Operations Map']
 };
 const routePage = () => Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
@@ -48,7 +48,7 @@ const draw = HarborChart.mount(canvas, point => {state.cursor = null; choose(poi
 const active = () => state.mission && ['running', 'paused'].includes(state.mission.phase);
 const set = (key, text) => {ui[key].textContent = text;};
 const pressed = (key, value) => ui[key].setAttribute('aria-pressed', String(value));
-const coord = point => point ? `${point.x}, ${point.y} sim m` : 'Choose on map';
+const coord = point => point ? `${point.x}, ${point.y} m` : 'Choose on map';
 const elapsed = seconds => {
   const whole = Math.floor(seconds);
   return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
@@ -143,7 +143,7 @@ function choose(raw) {
     return;
   }
   if (state.pick === 'goal') {
-    if (Navigation.distance(point, state.start) < 3) { feedback('Choose a destination at least 3 sim m from the start.'); return; }
+    if (Navigation.distance(point, state.start) < 3) { feedback('Choose a destination at least 3 m from the start.'); return; }
     state.goal = point;
     state.pick = null;
   } else {
@@ -197,7 +197,6 @@ function controls() {
   ui['pick-goal'].disabled = !!busy || !state.start;
   ui.zone.disabled = !!busy;
   ui.zone.value = state.zone;
-  ui.traffic.disabled = !!busy;
   ui.inject.disabled = !busy;
   pressed('pick-start', state.pick === 'start');
   pressed('pick-goal', state.pick === 'goal');
@@ -209,8 +208,8 @@ function controls() {
   ui['focus-view'].firstElementChild.innerHTML = icon(focus ? 'collapse' : 'expand');
   set('focus-view-label', focus ? 'Exit Focus' : 'Focus on Run');
   ui['focus-run'].hidden = !focus || !busy;
-  const action = mission?.phase === 'running' ? 'Pause Simulation' : mission?.phase === 'paused'
-    ? 'Resume Simulation' : 'Review & Launch';
+  const action = mission?.phase === 'running' ? 'Pause Mission' : mission?.phase === 'paused'
+    ? 'Resume Mission' : 'Review & Launch';
   if (lastAction !== action) {
     lastAction = action;
     ui['start-run'].innerHTML = `${icon(mission?.phase === 'running' ? 'pause' : 'play')}${action}`;
@@ -227,7 +226,7 @@ function controls() {
   const terminal = mission?.phase === 'failed' ? mission.events[0]?.title : mission?.phase === 'finished'
     ? (mission.returning ? 'Service dock reached' : mission.result?.outcome) : null;
   ui['map-hint'].hidden = focus && !hint;
-  set('hint-text', hint ?? terminal ?? (mission?.phase === 'paused' ? 'Simulation paused' : mission?.returning ? 'Navigating to the service dock'
+  set('hint-text', hint ?? terminal ?? (mission?.phase === 'paused' ? 'Mission paused' : mission?.returning ? 'Navigating to the service dock'
     : busy ? 'Virtual sensor and navigation loop active' : currentPage === 'recovery' ? 'Start a mission before requesting return.'
     : currentPage === 'manual' ? 'Launch a mission to enable helm controls.' : sweep
       ? 'Select Zone A–E to preview sweep lanes.' : 'Click the map to set a new start and destination.'));
@@ -247,7 +246,7 @@ function controls() {
     button.setAttribute('aria-pressed', String(mission?.drive === button.dataset.drive));
   }
   setPill('manual-status', mission?.manual ? ['In control', 'live'] : ['Standby']);
-  set('manual-help', mission?.manual ? 'Manual inputs run at 1× speed.' : commander
+  set('manual-help', mission?.manual ? 'Use the steering controls to maneuver R1.' : commander
     ? 'Take control to suspend automatic navigation.' : 'Launch a mission to enable manual control.');
   const dockReady = mission?.returning && mission.phase === 'finished';
   ui.dock.disabled = !dockReady || !!mission.docked;
@@ -258,7 +257,7 @@ function controls() {
       : mission?.returning ? ['Returning', 'caution'] : ['Standby']);
   const pathLength = draftRoute.slice(1).reduce((sum, point, index) => sum + Navigation.distance(draftRoute[index], point), 0);
   set('plan-mission', sweep ? `Zone ${state.zone} sweep` : 'Point to point');
-  set('plan-distance', sweep ? `${lanes.length} lanes` : draftRoute.length ? `${pathLength.toFixed(1)} sim m` : '—');
+  set('plan-distance', sweep ? `${lanes.length} lanes` : draftRoute.length ? `${pathLength.toFixed(1)} m` : '—');
   ui.approval.disabled = !ready() || !!busy;
   ui.approval.checked = state.approved;
   ui.launch.disabled = !state.approved || !ready() || !!busy;
@@ -327,7 +326,7 @@ function renderReport() {
   set('work-summary-title', report?.zone ? `Zone ${report.zone} Sweep Summary` : 'Transit Summary');
   const rows = report?.lanes.map((lane, index) => `<div><span>Lane ${index + 1}</span><span class="pill ${lane === 'Complete' ? 'good' : lane === 'Skipped' ? 'caution' : ''}">${lane}</span></div>`).join('');
   ui['work-summary'].innerHTML = report ? `<div class="split"><h3>${report.outcome}</h3>${report.serviced ? '<span class="pill good">Serviced</span>' : ''}</div>${rows ? `<div class="report-rows">${rows}</div>` : ''}`
-    : '<p class="muted">Launch a simulation to generate a mission report.</p>';
+    : '<p class="muted">Launch a mission to generate a report.</p>';
   const records = [...state.history.values()].reverse();
   ui['report-history'].innerHTML = records.length ? `<table class="history"><thead><tr><th>Mission</th><th>Mode</th><th>Outcome</th></tr></thead><tbody>${records.map(item => `<tr class="${item.id === report?.id ? 'selected' : ''}"><td><button type="button" class="btn" data-report-id="${item.id}">R1-${String(item.id).padStart(2, '0')}</button></td><td>${item.zone ? `Zone ${item.zone} sweep` : 'Transit'}</td><td>${item.outcome}</td></tr>`).join('')}</tbody></table>`
     : '<div class="card-body"><p class="muted">Completed or interrupted missions appear here.</p></div>';
@@ -339,9 +338,9 @@ function telemetry() {
   const boat = mission?.boat ?? (sweep ? lanes[0]?.[0] : state.start);
   const phase = mission?.phase;
   const focus = currentPage === 'focus' && !!mission;
-  const status = {running: ['Simulation running', 'live'], paused: ['Simulation paused', 'caution'],
+  const status = {running: ['Mission underway', 'live'], paused: ['Mission paused', 'caution'],
     finished: [mission?.returning ? 'Service dock reached' : mission?.skipped ? 'Sweep completed with gaps' : 'Mission complete', 'good'],
-    failed: [mission?.events[0]?.title ?? 'Simulation stopped', 'error']}[phase] ?? ['Ready to simulate', 'good'];
+    failed: [mission?.events[0]?.title ?? 'Mission stopped', 'error']}[phase] ?? ['Ready to launch', 'good'];
   setPill('page-status', status);
   setPill('vessel-state', phase === 'paused' ? ['Paused', 'caution'] : boatModes[mission?.mode] ?? ['Standby']);
   set('elapsed', elapsed(mission?.time ?? 0));
@@ -408,7 +407,7 @@ function updateFocus(mission, sweep) {
   }
   set('avoidance-title', title);
   set('avoidance-detail', detail || '');
-  set('focus-scan', Number.isFinite(nearest) ? `${nearest.toFixed(1)} sim m` : 'No returns');
+  set('focus-scan', Number.isFinite(nearest) ? `${nearest.toFixed(1)} m` : 'No returns');
   set('focus-planner', crossing ? 'CPA/TCPA' : focusDetour ? 'A* detour' : 'A*');
   set('focus-target', !goal ? '—' : sweep ? `${lane} waypoint` : mission.returning ? 'Service dock' : 'Destination');
   ui['focus-coverage'].hidden = !sweep;
@@ -443,7 +442,7 @@ let previousTime = 0, accumulator = 0, playing = false;
 function animate(now) {
   if (state.mission?.phase !== 'running') { playing = false; return; }
   const delta = previousTime ? Math.min((now - previousTime) / 1000, 0.12) : 0;
-  accumulator += delta * (state.mission.manual ? 1 : Number(ui.rate.value));
+  accumulator += delta;
   previousTime = now;
   while (accumulator >= DT && state.mission.phase === 'running') {
     state.mission.step();
@@ -468,15 +467,15 @@ function play() {
   requestAnimationFrame(animate);
 }
 
-function togglePlayback() {
+function toggleMission() {
   const mission = state.mission;
   if (mission?.phase === 'running') mission.setPaused(true);
   else if (mission?.phase === 'paused') { mission.setPaused(false); play(); }
   else { go('checks'); return; }
   refresh();
 }
-ui['start-run'].addEventListener('click', togglePlayback);
-ui['focus-run'].addEventListener('click', togglePlayback);
+ui['start-run'].addEventListener('click', toggleMission);
+ui['focus-run'].addEventListener('click', toggleMission);
 
 let confirmAction = null;
 function confirm(title, description, callback, danger = false) {
@@ -497,7 +496,7 @@ ui.approval.addEventListener('change', () => {state.approved = ui.approval.check
 ui.recheck.addEventListener('click', () => {updateDraft(); refresh();});
 ui.launch.addEventListener('click', () => {
   if (!ready() || !state.approved || active()) return;
-  confirm('Confirm Launch', 'R1 will start the selected simulation mission.', () => {
+  confirm('Confirm Launch', 'R1 will start the selected mission.', () => {
     remember();
     state.pick = null;
     state.cursor = null;
@@ -506,7 +505,7 @@ ui.launch.addEventListener('click', () => {
     feedback();
     accumulator = 0;
     for (const checkbox of serviceChecks) checkbox.checked = false;
-    state.mission = makeMission(state.mode, {...state, traffic: ui.traffic.checked, seed: 2026 + state.runCount++});
+    state.mission = makeMission(state.mode, state);
     state.mission.recordId = state.nextId++;
     go('overview');
     play();
@@ -570,7 +569,7 @@ for (const button of returnButtons) button.addEventListener('click', () => {
 });
 ui.stop.addEventListener('click', () => {
   drive(null);
-  confirm('Emergency Stop', 'Stop simulated propulsion and adsorption immediately.', () => {
+  confirm('Emergency Stop', 'Stop propulsion and adsorption immediately.', () => {
     state.mission?.emergencyStop();
     state.pick = null;
     refresh();
@@ -599,7 +598,7 @@ ui['report-history'].addEventListener('click', event => {
 ui.export.addEventListener('click', () => {
   const report = selectedReport();
   if (!report) return;
-  const rows = [['Mission', 'Mode', 'Outcome', 'Duration (s)', 'Distance (sim m)', 'Route calculations', 'Yield time (s)'],
+  const rows = [['Mission', 'Mode', 'Outcome', 'Duration (s)', 'Distance (m)', 'Route calculations', 'Yield time (s)'],
     [`R1-${report.id}`, report.zone ? `Zone ${report.zone} sweep` : 'Transit', report.outcome, report.time.toFixed(1),
       report.distance.toFixed(2), report.replans, report.yieldTime.toFixed(1)], [], ['Event time (s)', 'Event', 'Detail'],
     ...report.events.slice().reverse().map(event => [event.time.toFixed(1), event.title, event.detail])];
@@ -646,7 +645,7 @@ ui.reset.addEventListener('click', () => {
   if (active() && !state.mission.result) state.mission.result = state.mission.workResult('Reset by operator');
   remember();
   Object.assign(state, {start: {...sample.start}, goal: {...sample.goal}, zone: 'A',
-    mission: null, pick: null, cursor: null, runCount: 0});
+    mission: null, pick: null, cursor: null});
   feedback();
   updateDraft();
   refresh();

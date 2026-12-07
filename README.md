@@ -1,8 +1,6 @@
 # Clear Harbor
 
-Clear Harbor is a browser-based simulator for a twin-hull vessel that skims surface oil. It uses a schematic map of Dalian Bay Fishing Port.
-
-**[Open the live simulator](https://clear-harbor-simulator.hansonwgaming.chatgpt.site/)**
+Clear Harbor is an oil spill response console for a twin-hull skimmer. It runs in the browser and uses a schematic map of Dalian Bay Fishing Port.
 
 ## Run locally
 
@@ -16,12 +14,12 @@ Then open [http://localhost:8000](http://localhost:8000) in your browser.
 
 ## Try an area sweep
 
-1. In **Route Planning**, choose **Area Sweep** and select a work zone. Leave **Random obstacles** enabled to see how navigation responds during a run.
+1. In **Route Planning**, choose **Area Sweep** and select a work zone. Obstacles can appear automatically during a run.
 2. Select **Review & Launch**, review the pre-launch checks, and confirm the launch.
 3. In **Overview**, select **Focus on Run** to enlarge the active zone and inspect the vessel track, planned route, and obstacles. **LiDAR overlay** toggles the scan display.
 4. Use **Return & Service** to return to the dock and complete the maintenance checklist. Open **Mission Report** to review the event log or export it as CSV.
 
-Choose **Point to Point** to set your own start and destination. **Manual Control** lets you take the helm of the same simulated vessel.
+Choose **Point to Point** to set your own start and destination. **Manual Control** lets you take the helm of the same vessel.
 
 ## Source files
 
@@ -30,18 +28,18 @@ Choose **Point to Point** to set your own start and destination. **Manual Contro
 | `dist/index.html` | Console layout and controls |
 | `dist/app.js` | Page navigation, mission controls, and telemetry |
 | `dist/chart.js` | Harbor geometry, map rendering, and the focused view |
-| `dist/simulation.js` | Mission state, sweep progression, simulated traffic, and docking |
+| `dist/mission.js` | Mission state, sweep progression, crossing traffic, and docking |
 | `dist/navigation.js` | Virtual LiDAR, occupancy grid, A* routing, and CPA/TCPA yielding |
-| `dist/ui.css` and `dist/simulator.css` | Light theme and responsive layout |
+| `dist/ui.css` and `dist/console.css` | Light theme and responsive layout |
 | `dist/assets/` | Vessel image |
-| `tests/simulation.test.cjs` | Navigation and mission regression tests |
+| `tests/mission.test.cjs` | Navigation and mission regression tests |
 
 ## Run the tests
 
 With Node.js 18 or newer installed, run the following from the repository root.
 
 ```sh
-node --test tests/simulation.test.cjs
+node --test tests/mission.test.cjs
 ```
 
-The simulator uses schematic distances and browser-generated sensor data. It is intended for demonstrating mission workflows and navigation behavior.
+The console uses schematic distances and browser-generated sensor data to demonstrate mission workflows and navigation behavior.
