@@ -38,6 +38,33 @@ test('all five planned zones support a complete sweep and a return outside the z
   }
 });
 
+test('the previous Zone B blockage leaves a valid return with a random obstacle', () => {
+  const mission = makeMission('sweep', {zone: 'B', seed: 558100402});
+  finish(mission);
+  assert.equal(mission.spawned, 1);
+  assert.ok(mission.requestReturn());
+  finish(mission);
+  assert.ok(mission.atDock);
+  assert.ok(distance(mission.boat, chart.dockApproach) <= 1.15);
+});
+
+test('a blocked dock approach cannot be skipped or marked as reached', () => {
+  const mission = new Mission({
+    start: {x: 52.92, y: 27.93},
+    goals: [{x: 54, y: 28}],
+    zone: 'B',
+    traffic: false,
+    scene: {obstacles: [{x: 46.74, y: 19.56, r: 0.85}]}
+  });
+  assert.ok(mission.requestReturn());
+  for (let i = 0; i < 300 && mission.phase === 'running'; i++) mission.step();
+  assert.equal(mission.phase, 'failed');
+  assert.equal(mission.events[0].title, 'Return blocked');
+  assert.equal(mission.atDock, false);
+  assert.ok(distance(mission.boat, chart.dockApproach) > 1.15);
+  assert.ok(!mission.events.some(({title}) => title === 'Service dock reached' || title === 'Sweep waypoint skipped'));
+});
+
 test('new narrow-zone missions generate their own obstacle schedule', (context) => {
   const random = context.mock.method(Math, 'random');
   random.mock.mockImplementationOnce(() => 0.25);

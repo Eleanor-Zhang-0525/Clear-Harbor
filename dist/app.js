@@ -7,7 +7,6 @@ const icons = {
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 15v2c0 2 4 4 8 4s8-2 8-4v-2m-16 0 3 2m13-2-3 2"/>',
   reset: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/>',
   play: '<path d="m8 4 12 8-12 8z"/>', pause: '<path d="M9 5v14m6-14v14"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
   expand: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>',
   collapse: '<path d="M4 9h5V4m11 5h-5V4m0 16v-5h5M4 15h5v5"/>',
   warning: '<path d="M12 4 3 20h18zM12 10v4m0 3h.01"/>',
@@ -72,7 +71,7 @@ function showPage() {
   const focus = currentPage === 'focus';
   document.body.classList.toggle('run-focus', focus);
   canvas.setAttribute('aria-label', focus
-    ? 'Magnified operations map. Use the map or arrow keys and Enter to place an obstacle after selecting Place Floating Obstacle.'
+    ? 'Magnified operations map.'
     : harborMapLabel);
   const events = ui['mission-events'];
   if (focus && events.parentElement === eventCardHome) ui['sim-device'].after(events);
@@ -118,18 +117,9 @@ function updateDraft() {
 
 function feedback(message = '') {
   set('feedback', message);
-  set('focus-feedback', message);
 }
 
 function choose(raw) {
-  if (state.pick === 'obstacle') {
-    if (state.mission.addObstacle(raw)) {
-      state.pick = null;
-      feedback('Obstacle placed. Watch for a new route.');
-    } else feedback('Choose water farther from the vessel, other obstacles, and waypoints.');
-    refresh();
-    return;
-  }
   if (!editable()) return;
   if (state.mode === 'sweep') {
     const zone = HarborChart.zoneAt(raw);
@@ -197,12 +187,8 @@ function controls() {
   ui['pick-goal'].disabled = !!busy || !state.start;
   ui.zone.disabled = !!busy;
   ui.zone.value = state.zone;
-  ui.inject.disabled = !busy;
   pressed('pick-start', state.pick === 'start');
   pressed('pick-goal', state.pick === 'goal');
-  pressed('inject', state.pick === 'obstacle');
-  pressed('focus-inject', state.pick === 'obstacle');
-  ui['focus-inject'].disabled = !busy;
   pressed('lidar', focus ? state.focusLidar : state.lidar);
   ui['focus-view'].hidden = !mission;
   ui['focus-view'].firstElementChild.innerHTML = icon(focus ? 'collapse' : 'expand');
@@ -221,15 +207,6 @@ function controls() {
   set('start-value', coord(state.start));
   set('goal-value', coord(state.goal));
   set('lanes', `${lanes.length} parallel sweep lanes`);
-  const hint = {start: 'Choose a start point in open water.', goal: 'Choose a destination in open water.',
-    obstacle: 'Click open water to place a floating obstacle.'}[state.pick];
-  const terminal = mission?.phase === 'failed' ? mission.events[0]?.title : mission?.phase === 'finished'
-    ? (mission.returning ? 'Service dock reached' : mission.result?.outcome) : null;
-  ui['map-hint'].hidden = focus && !hint;
-  set('hint-text', hint ?? terminal ?? (mission?.phase === 'paused' ? 'Mission paused' : mission?.returning ? 'Navigating to the service dock'
-    : busy ? 'Virtual sensor and navigation loop active' : currentPage === 'recovery' ? 'Start a mission before requesting return.'
-    : currentPage === 'manual' ? 'Launch a mission to enable helm controls.' : sweep
-      ? 'Select Zone A–E to preview sweep lanes.' : 'Click the map to set a new start and destination.'));
   for (const button of returnButtons) button.disabled = !canReturn();
   ui.stop.disabled = !busy;
   const commander = busy && !mission.returning;
@@ -248,13 +225,9 @@ function controls() {
   setPill('manual-status', mission?.manual ? ['In control', 'live'] : ['Standby']);
   set('manual-help', mission?.manual ? 'Use the steering controls to maneuver R1.' : commander
     ? 'Take control to suspend automatic navigation.' : 'Launch a mission to enable manual control.');
-  const dockReady = mission?.returning && mission.phase === 'finished';
-  ui.dock.disabled = !dockReady || !!mission.docked;
+  ui.dock.disabled = !mission?.atDock || mission.docked;
   for (const checkbox of serviceChecks) checkbox.disabled = !mission?.docked || mission.serviced;
   ui.service.disabled = !mission?.docked || mission.serviced || !serviceChecks.every(checkbox => checkbox.checked);
-  setPill('dock-status', mission?.serviced ? ['Serviced', 'good'] : mission?.docked ? ['Docked', 'good']
-    : dockReady ? ['At dock', 'good'] : mission?.returning && mission.phase === 'failed' ? ['Return stopped', 'error']
-      : mission?.returning ? ['Returning', 'caution'] : ['Standby']);
   const pathLength = draftRoute.slice(1).reduce((sum, point, index) => sum + Navigation.distance(draftRoute[index], point), 0);
   set('plan-mission', sweep ? `Zone ${state.zone} sweep` : 'Point to point');
   set('plan-distance', sweep ? `${lanes.length} lanes` : draftRoute.length ? `${pathLength.toFixed(1)} m` : '—');
@@ -338,10 +311,25 @@ function telemetry() {
   const boat = mission?.boat ?? (sweep ? lanes[0]?.[0] : state.start);
   const phase = mission?.phase;
   const focus = currentPage === 'focus' && !!mission;
-  const status = {running: ['Mission underway', 'live'], paused: ['Mission paused', 'caution'],
-    finished: [mission?.returning ? 'Service dock reached' : mission?.skipped ? 'Sweep completed with gaps' : 'Mission complete', 'good'],
+  const returnBlocked = mission?.returning && mission.mode === 'NO_PATH';
+  const status = {running: returnBlocked ? ['Return blocked', 'caution'] : ['Mission underway', 'live'],
+    paused: ['Mission paused', 'caution'],
+    finished: [mission?.atDock ? 'Service dock reached' : mission?.skipped ? 'Sweep completed with gaps' : 'Mission complete', 'good'],
     failed: [mission?.events[0]?.title ?? 'Mission stopped', 'error']}[phase] ?? ['Ready to launch', 'good'];
   setPill('page-status', status);
+  setPill('dock-status', mission?.serviced ? ['Serviced', 'good'] : mission?.docked ? ['Docked', 'good']
+    : mission?.atDock ? ['At dock', 'good']
+      : returnBlocked ? ['Return blocked', phase === 'failed' ? 'error' : 'caution']
+        : mission?.returning && phase === 'failed' ? ['Return stopped', 'error']
+          : mission?.returning ? ['Returning', 'caution'] : ['Standby']);
+  const hint = {start: 'Choose a start point in open water.', goal: 'Choose a destination in open water.'}[state.pick];
+  const terminal = mission?.phase === 'failed' ? mission.events[0]?.title : mission?.phase === 'finished'
+    ? (mission.atDock ? 'Service dock reached' : mission.result?.outcome) : null;
+  ui['map-hint'].hidden = focus && !hint;
+  set('hint-text', hint ?? terminal ?? (mission?.phase === 'paused' ? 'Mission paused' : returnBlocked ? 'Return blocked. Waiting for a safe route.' : mission?.returning ? 'Navigating to the service dock'
+    : active() ? 'Virtual sensor and navigation loop active' : currentPage === 'recovery' ? 'Start a mission before requesting return.'
+    : currentPage === 'manual' ? 'Launch a mission to enable helm controls.' : sweep
+      ? 'Select Zone A–E to preview sweep lanes.' : 'Click the map to set a new start and destination.'));
   setPill('vessel-state', phase === 'paused' ? ['Paused', 'caution'] : boatModes[mission?.mode] ?? ['Standby']);
   set('elapsed', elapsed(mission?.time ?? 0));
   ui.speed.innerHTML = `${(phase === 'paused' ? 0 : Math.abs(mission?.boat.speed ?? 0)).toFixed(2)} <span>m/s</span>`;
@@ -350,7 +338,8 @@ function telemetry() {
   set('replans', focusSweep ? `${mission.coveredLanes.size} / ${mission.lanes.length}` : mission?.replans ?? 0);
   set('progress-label', mission?.returning ? 'Distance to dock' : focusSweep ? 'Distance to waypoint' : sweep ? 'Sweep lanes completed' : 'Distance to goal');
   const target = mission?.returning ? HarborChart.dockApproach : focus ? mission.goal : state.goal;
-  const distance = phase === 'finished' ? 0 : target && boat ? Navigation.distance(boat, target) : null;
+  const arrived = mission?.returning ? mission.atDock : phase === 'finished';
+  const distance = arrived ? 0 : target && boat ? Navigation.distance(boat, target) : null;
   if (sweep && !mission?.returning && !focus) set('progress-value', `${mission?.coveredLanes.size ?? 0} / ${lanes.length}`);
   else ui['progress-value'].innerHTML = distance === null ? '—' : `${distance.toFixed(1)} <span>m</span>`;
   set('dock-distance', mission?.returning ? `${distance.toFixed(1)} m` : '—');
@@ -385,7 +374,7 @@ function updateFocus(mission, sweep) {
     MANUAL: ['Manual control', 'Virtual LiDAR monitors the area while the helm is in use.', 'live']
   };
   const [title, detail, tone] = phase === 'failed' ? [mission.events[0].title, mission.events[0].detail, 'error']
-    : phase === 'finished' ? [mission.returning ? 'Service dock reached' : mission.result?.outcome ?? 'Navigation complete', mission.events[0]?.detail, 'good']
+    : phase === 'finished' ? [mission.atDock ? 'Service dock reached' : mission.result?.outcome ?? 'Navigation complete', mission.events[0]?.detail, 'good']
     : crossing ? ['Yielding to crossing traffic', 'CPA/TCPA predicts a close approach.', 'caution']
     : alerts[mission.mode] ?? (focusDetour
       ? ['Detour active', 'The planner is routing R1 around occupied cells.', 'caution']
@@ -577,7 +566,7 @@ ui.stop.addEventListener('click', () => {
 });
 ui.dock.addEventListener('click', () => {
   const mission = state.mission;
-  if (!mission?.returning || mission.phase !== 'finished' || mission.docked) return;
+  if (!mission?.atDock || mission.docked) return;
   mission.docked = true;
   mission.event('Docking confirmed', 'The maintenance checklist is now available.', 'good');
   refresh();
@@ -624,8 +613,6 @@ for (const button of modeButtons) button.addEventListener('click', () => {
 });
 ui['pick-start'].addEventListener('click', () => pick('start'));
 ui['pick-goal'].addEventListener('click', () => pick('goal'));
-ui.inject.addEventListener('click', () => pick('obstacle'));
-ui['focus-inject'].addEventListener('click', () => pick('obstacle'));
 ui.zone.addEventListener('change', () => chooseZone(ui.zone.value));
 ui.lidar.addEventListener('click', () => {
   const key = currentPage === 'focus' ? 'focusLidar' : 'lidar';
@@ -656,9 +643,9 @@ canvas.addEventListener('keydown', event => {
     state.pick = null; state.cursor = null; feedback(); refresh();
     return;
   }
-  if (!editable() && state.pick !== 'obstacle') return;
+  if (!editable()) return;
   const delta = {ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0]}[event.key];
-  const home = state.pick === 'obstacle' ? state.mission.forwardPoint(10) : state.mode === 'sweep'
+  const home = state.mode === 'sweep'
     ? lanes[0]?.[0] : (state.pick === 'goal' ? state.goal ?? state.start : state.start);
   if (delta) {
     event.preventDefault();

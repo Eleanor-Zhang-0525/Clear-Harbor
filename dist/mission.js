@@ -2,6 +2,8 @@ const HarborMission = (() => {
   const nav = typeof module === 'undefined' ? Navigation : require('./navigation.js');
   const chart = typeof module === 'undefined' ? HarborChart : require('./chart.js');
   const {DT, HULL_RADIUS, distance} = nav;
+  const ARRIVAL_DISTANCE = 1.15;
+  const DOCK_CLEARANCE = 4;
   const sample = {start: {x: 24, y: 35}, goal: {x: 64, y: 24}};
   const fixtures = [{x: 34.5, y: 32.1, r: 2.75}, {x: 54.8, y: 26.7, r: 2.6}, {x: 52.2, y: 38, r: 2.1}];
 
@@ -76,6 +78,9 @@ const HarborMission = (() => {
 
     get time() { return this.tick * DT; }
     get goal() { return this.goals[this.index]; }
+    get atDock() {
+      return this.returning && this.phase === 'finished' && distance(this.boat, chart.dockApproach) <= ARRIVAL_DISTANCE;
+    }
 
     event(title, detail = '', tone = 'info') {
       this.events.unshift({time: this.time, title, detail, tone});
@@ -169,6 +174,7 @@ const HarborMission = (() => {
 
     canPlaceObstacle(point, radius) {
       return this.allowed(point, radius + 0.2) && distance(point, this.boat) >= 6
+        && distance(point, chart.dockApproach) >= radius + DOCK_CLEARANCE
         && this.goals.slice(this.index).every(goal => distance(goal, point) >= radius + 3)
         && this.objects().every(other => distance(other, point) >= other.r + radius + 0.8);
     }
@@ -400,11 +406,12 @@ const HarborMission = (() => {
         return;
       }
       if (this.manual) return;
-      if (distance(this.boat, this.goal) <= 1.15) { this.advanceGoal(); return; }
+      if (distance(this.boat, this.goal) <= ARRIVAL_DISTANCE) { this.advanceGoal(); return; }
       if (command.mode === 'NO_PATH' || command.mode === 'BRAKE') this.blockedSince ??= this.time;
       else this.blockedSince = null;
       if (this.blockedSince !== null && this.time - this.blockedSince > 19) {
-        if (this.zone) this.advanceGoal(true);
+        if (this.returning) this.fail('NO_PATH', 'Return blocked', 'No safe route to the service dock.');
+        else if (this.zone) this.advanceGoal(true);
         else this.fail('NO_PATH', 'No safe route found', 'Reset or choose a different destination.');
       } else if (this.time >= this.maxTime) this.fail('TIMEOUT', 'Mission time limit reached', 'Reset or try a shorter route.');
     }
